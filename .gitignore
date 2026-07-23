@@ -1,0 +1,14 @@
+# Generated files
+51408_raw_data.json
+51408_logs.json
+*.log
+
+# Playwright artifacts
+.playwright-mcp/
+
+# Node modules
+node_modules/
+
+# Environment files
+.env
+.env.local
