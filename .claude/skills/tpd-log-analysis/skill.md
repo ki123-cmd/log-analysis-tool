@@ -15,16 +15,18 @@ metadata:
 ## 当前实现状态（2026-07-23 优化）
 
 整条流水线机制已端到端跑通（真实问题 51198、51408）：
-- ① 会话接管 / ② 提取线索：Playwright 实测通过；提取走 TPD JSON 接口(list/info/remark)批量或页面渲染回退，**双源扫 description+备注**（学习机 traceId 在备注），**三时间源优先级提取**（工单描述 > 备注 > TPD 字段）
-- ③ 检索日志：**生产 CLS 已跑通**——生产平台是 CLS 私有化部署（无 OpenAPI/密钥，MCP 不可用），改由 Playwright 驱动检索页，用户账号密码登录后直达生产日志集（见 `retrievers/cls_playwright_retriever.md`）。检索策略：首次±2h，失败后直接扩大到±7天
+- ① 会话接管 / ② 提取线索：Playwright 实测通过；提取走 TPD JSON 接口(list/info/remark)批量或页面渲染回退，**三源扫 `info.data.description`+`info.data.remark`+`remark/list` 接口**（学习机 traceId 常在备注），另取 `attachmentList[].fileName` 附件名（整机日志包只记文件名），**三时间源优先级提取**（工单描述 > 备注 > TPD 字段）。**traceId 与 SN 都要抓**：traceId 缺 → 讯飞通知创建人补（`utilities/notify_creator.py`，阻断）；SN 是设备序列号（学习机类必带，作检索筛选+带入分析/回写），缺失只标注不通知不阻断
+- ③ 检索日志：**生产主用平台是白泽**（`baize.changyan.com` 日志查询看板），Playwright 接管用户已登录会话，凭 traceId 查明细（见 `retrievers/baize_retriever.md`）。检索策略受白泽约束：**单次日期范围 ≤1 天**，查不到→缩小范围/加筛选分多次查，**仅近 1 个月**。原 CLS 检索页已降级备查。检索交互姿势待实测固化
 - ④ 分析：基于真实 CLS 日志产出四段式报告
 
 **数据源已打通**：生产 ai-log（主题 `口语学习C端新`、`口语学习GB端新` 等）经浏览器会话可读。检索走 `TPD_LOG_SOURCE=cls-web`。检索前 MUST 确认目标字段已建索引（未索引字段直接报错，勿当无日志）。
 
 **关键优化（2026-07-23）**：
 - 时间提取：三时间源优先级（工单描述正文 > 备注 > TPD "问题发生时间"字段），避免 TPD 字段不准导致检索失败
-- 检索策略：首次失败后直接扩大到±7天，避免多次尝试
+- 检索平台切白泽：单次日期范围 ≤1 天（算力约束），查不到→缩小范围/加筛选分多次查（平台推荐），仅近 1 个月；原「失败后扩大到±7天」作废
 - 映射表闸门：严格执行"映射未知→停止并报告"，禁止手动探索或默认查询，强制维护映射表
+- **traceId 口径统一**：所有问题都要求带 traceId；三源扫描后无 traceId → 讯飞通知创建人补（不再标「无法定位」跳过）
+- **端侧整机日志包（zip）降级**：只记录文件名，不下载/不解包/不检索；云端日志一律凭 traceId 走白泽
 
 ---
 
@@ -66,15 +68,16 @@ metadata:
 
 ---
 
-## 主流程（5 步）
+## 主流程（6 步）
 
 | 步 | 做什么 | 细则 |
 |---|---|---|
 | ① 会话接管 | 用户手动 SSO 登录，Playwright 复用其会话 | `references/session-auth.md` |
-| ② 提取线索 | 从问题详情提取 traceId + 问题发生时间 | `references/clue-extraction.md` |
-| ③ 检索日志 | 按线索+时间窗到 CLS 取归一化日志 | `references/log-retrieval.md` + `retrievers/cls_playwright_retriever.md`（生产真实）/ `cls_retriever.md`（个人测试 MCP）/ `mock_retriever.md`（离线） |
+| ② 提取线索 | 从问题详情提取 traceId + SN + 问题发生时间 + 流转信息 | `references/clue-extraction.md` + `references/workflow-analysis.md` |
+| ③ 检索日志 | 凭 traceId + ≤1天时间窗到白泽取归一化日志 | `references/log-retrieval.md` + `retrievers/baize_retriever.md`（生产主用）/ `cls_playwright_retriever.md`（旧CLS备查）/ `cls_retriever.md`（个人测试 MCP）/ `mock_retriever.md`（离线） |
 | ④ 分析 | 四段式分析 + 三字段预填包（一次产出） | `references/analysis.md` |
-| ⑤ 回写 | 展示预填包→用户确认→逐字段提交 | `references/writeback.md` |
+| ⑤ 工单流转分析 | 基于角色/时间节点/备注历史，分析工单当前状态与下一步建议 | `references/workflow-analysis.md` |
+| ⑥ 回写 | 展示预填包→用户确认→逐字段提交 | `references/writeback.md` |
 
 每步开始前读对应 reference，不要凭记忆执行页面操作。
 
@@ -89,8 +92,8 @@ metadata:
    （细则见 `clue-extraction.md` 闸门①② / `log-retrieval.md` 前置闸门②）
 2. **SSO 不代劳**：登录动作由用户在浏览器手动完成，skill 只接管已登录会话。
 3. **回写需确认**：③④ 后产出的三字段预填包，MUST 整体展示、等用户确认，再由 skill 逐个点「确定」。不自动提交。
-4. **traceId 是 CLS 检索必要条件**：无 traceId 一律标「无法定位」，不按时间粗筛。traceId 有无由**功能类型**决定非产品线——学习机评测/OCR 类**有 traceId(在备注)照常走 CLS**；纯端侧/对话类无 traceId(可走 SN+zip，未落地)。提取 MUST **双源扫 description 正文 + 备注**（见 clue-extraction）。
+4. **traceId 是 CLS 检索必要条件，所有问题都要求有**：提取 MUST **三源扫 `info.data.description` 正文 + `info.data.remark` 主表字段 + `remark/list` 备注接口**（见 clue-extraction）。**三源扫描后无 traceId → 不标「无法定位」跳过，而是讯飞通知创建人回工单补 traceId**（`utilities/notify_creator.py`，读 `IFLYTEK_WEBHOOK_URL`，测试环境创建人=武双科），补后再检索。无 traceId 时绝不按时间粗筛。端侧整机日志包（zip）**只记录文件名，不下载/不检索**。
 5. **修复方向只交付人**：四段式的「修复方向」是自由文本，交付用户，不回写任何 TPD 字段。
 6. **写操作提示风险**：回写是修改共享系统真实数据，提交前让用户知悉。
-7. **检索前确认字段索引**：生产 CLS 字段不一定建索引，对未索引字段查询直接报错（带 RequestId），这是查询错误不是「无日志」。别拿报错当空结果下结论。（MCP 版另有 `@` 分词坑：traceId 须双引号短语检索，见 `cls_retriever.md`。）
+7. **白泽检索约束 + 报错≠无日志**：白泽单次日期范围 ≤1 天，查不到→缩小范围/加筛选分多次查，仅近 1 个月（早于此报「超可查范围」）。查询报错（超范围等）是查询错误不是「无日志」，别拿报错/空结果直接下结论（见 `retrievers/baize_retriever.md`）。回退 CLS 时另有字段索引/`@` 分词坑，见对应 retriever。
 8. **时间戳不心算**：人读时间统一用工具换算或页面渲染值，不心算（曾误算日期，证据链塌）。

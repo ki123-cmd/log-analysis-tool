@@ -1,9 +1,11 @@
-# CLS Playwright Retriever（真实生产 - 已跑通）
+# CLS Playwright Retriever（已降级备查 / 历史参考）
 
-腾讯云 CLS **私有化部署**的检索实现。生产平台无 OpenAPI/密钥入口,MCP 走不通,改由 **Playwright 接管已登录会话**直接驱动检索页。**2026-07-22 在生产 `aicorr-c` 日志集端到端验证通过。**
+> ⚠️ **已降级（2026-07-23）**：生产主用平台已切换为**白泽**（见 `retrievers/baize_retriever.md`）。本文件保留作历史参考/备查，**不再是生产主用路径**。仅当明确回退到 CLS（`TPD_LOG_SOURCE=cls-web`）时才适用以下内容。
+
+腾讯云 CLS **私有化部署**的检索实现。生产平台无 OpenAPI/密钥入口,MCP 走不通,改由 **Playwright 接管已登录会话**直接驱动检索页。**2026-07-22 在生产 `aicorr-c` 日志集端到端验证通过（白泽上线前的主用路径）。**
 
 ## 触发条件
-环境变量 `TPD_LOG_SOURCE=cls-web`（生产默认）。
+环境变量 `TPD_LOG_SOURCE=cls-web`（已降级，仅回退备查用）。
 
 ## 为什么不用 MCP
 生产平台 `https://datasight-1334049535.clsconsole.tencent-cloud.com/` 是 CLS 私有化部署:
@@ -160,7 +162,7 @@ message / request 主体          →  message
 
 ## 检索硬规则（承袭 spec）
 1. **会话不代劳**：账号密码由用户手动登录,skill 只接管。
-2. **traceId 必要条件**：无 traceId 标「无法定位」,不按时间粗筛。
+2. **traceId 必要条件**：无 traceId 不进检索,改由 `utilities/notify_creator.py` 讯飞通知创建人补（见 `clue-extraction.md`「无 traceId 的处理」）,不按时间粗筛。
 2a. **走语句模式提交 CQL**：traceId 检索一律用语句模式 `traceId:tencentyun@<uuid>`,**禁止拼 `interactiveQueryBase64` 的 filters INCLUDE**（对 `@` 会静默匹空,实测查空事故根因）。
 3. **检索前确认字段索引**：索引能力逐主题不同,报错≠无日志;先探当前主题索引态。
 4. **确认保留期**：故障时间早于保留期 → 报「日志已过保留期」,不给空结果结论。见 [[log-retention-blocker]]。

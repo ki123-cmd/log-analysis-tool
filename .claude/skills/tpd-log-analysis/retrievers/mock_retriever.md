@@ -3,7 +3,7 @@
 离线/演示时用此 mock 返回逼真的模拟日志，让 ④→⑤ 后半链能无网络跑通。
 **数据是假的，流程是真的。**
 
-指定 `TPD_LOG_SOURCE=mock` 启用；生产默认 `cls-web`（Playwright），个人测试账号用 `cls`（MCP）。
+指定 `TPD_LOG_SOURCE=mock` 启用；生产默认 `baize`（白泽 Playwright），`cls-web` 为旧 CLS 备查，个人测试账号用 `cls`（MCP）。
 
 ## 契约
 ```

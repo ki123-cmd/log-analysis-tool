@@ -5,23 +5,21 @@
 
 ## 这个 skill 做什么
 
-排查一条 TPD 线上问题：从问题编号出发，Playwright 接管用户已登录会话 → 提取定位线索（traceId + 故障时间）→ 到 CLS 检索日志 → 「症状→证据→根因→修复方向」四段式分析 → 把三个定性字段回写 TPD（需用户确认）。
+排查一条 TPD 线上问题：从问题编号出发，Playwright 接管用户已登录会话 → 提取定位线索（traceId + 故障时间）→ 凭 traceId 到白泽日志平台检索日志 → 「症状→证据→根因→修复方向」四段式分析 → 把三个定性字段回写 TPD（需用户确认）。
 
 分析交付给人，回写前必须等用户确认；证据不足时如实标注，绝不臆断。
 
-## 当前状态（v1.0，2026-07-22）
-
-整条流水线机制已端到端跑通（真实问题 51198 / 51408）：
+## 当前状态（2026-07-23）
 
 | 环节 | 状态 |
 |---|---|
 | ① 会话接管 | ✅ Playwright 复用 Edge 已登录会话，实测通过 |
-| ② 提取线索 | ✅ 走 TPD JSON 接口批量拉取，双源扫 description + 备注 |
-| ③ 检索日志 | ✅ **生产 CLS 私有化部署**，Playwright 驱动检索页直达 `ai-log` 日志集 |
-| ④ 分析 | ✅ 基于真实 CLS 日志产出四段式报告 |
+| ② 提取线索 | ✅ 走 TPD JSON 接口批量拉取，三源扫 `info.data.description` + `info.data.remark` + `remark/list` 接口，另取附件名（整机日志包只记文件名）；三源无 traceId → 讯飞通知创建人补（`utilities/notify_creator.py`） |
+| ③ 检索日志 | 🔧 **生产主用平台切换为白泽**（`baize.changyan.com`），凭 traceId 查；平台约束：单次日期范围 ≤1 天、查不到缩小范围/加筛选多查、仅近 1 个月。**检索交互姿势待实测固化**（见 `retrievers/baize_retriever.md`）。原 CLS 检索页已降级备查 |
+| ④ 分析 | ✅ 基于归一化日志产出四段式报告 |
 | ⑤ 回写 | ✅ 实测 51408 三字段回写路径通 |
 
-**数据源已打通**，检索默认走 `TPD_LOG_SOURCE=cls-web`（生产 Playwright）。仍在积累的是**产品线→主题映射表**（见 `retrievers/cls_playwright_retriever.md`），映射未知的产品线会在闸门②停下。
+检索默认走 `TPD_LOG_SOURCE=baize`（白泽 Playwright）。白泽的具体检索操作（traceId 输入/日期设置/结果结构）尚未实测，落地前需按 `baize_retriever.md` 的待实测清单固化，不臆造 URL 参数。
 
 ## 目录结构
 
@@ -35,7 +33,8 @@
 │   ├── analysis.md                ← ④ 四段式分析 + 三字段预填包
 │   └── writeback.md               ← ⑤ 回写三字段（纯页面操作）
 ├── retrievers/                     ← 日志检索实现 + 环境地图（"环境是什么样"）
-│   ├── cls_playwright_retriever.md ← 【生产主用】私有化 CLS + 产品线→主题映射表（权威）
+│   ├── baize_retriever.md         ← 【生产主用】白泽看板，凭 traceId 查（交互姿势待实测）
+│   ├── cls_playwright_retriever.md ← 【已降级备查】私有化 CLS + 产品线→主题映射表
 │   ├── cls_retriever.md           ← 公有云 CLS MCP，仅个人测试账号可用
 │   └── mock_retriever.md          ← 离线占位，无网络/纯演示后半链时用
 ├── knowledge-base/                 ← 根因知识库（边用边长，不预先编纂）
@@ -43,8 +42,9 @@
 │   ├── failure-modes/             ← 已验证失效模式（一文件一模式）
 │   │   └── template.md
 │   └── drafts/                    ← 草稿区（历史批量提取，未验证）
-├── utilities/                      ← 辅助规则（正则、时间窗、归一化映射）
-│   └── README.md
+├── utilities/                      ← 辅助规则（正则、时间窗、归一化映射）+ 脚本
+│   ├── README.md
+│   └── notify_creator.py           ← 缺 traceId 时讯飞通知创建人补充
 └── scripts/
     └── smoke_test.py              ← 离线自检：正则/时间窗/归一化映射
 

@@ -1,5 +1,9 @@
 # 辅助工具与规则
 
+## 脚本
+
+- **`notify_creator.py`** —— 工单缺 traceId 时，调讯飞机器人 webhook 通知创建人回工单补充。读环境变量 `IFLYTEK_WEBHOOK_URL`，最简 text 消息体（飞书 `msg_type`/`content.text` 格式），测试环境创建人默认「武双科」。用法见下方「traceId 提取与缺失处理」。
+
 ## traceId 提取正则
 
 **白名单格式（全产品线统一）**：
@@ -8,16 +12,17 @@ tencentyun@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 ```
 示例：`tencentyun@12345678-1234-1234-1234-123456789abc`
 
-**traceId 有无由功能类型决定，非产品线**（2026-07-22 实测修正）：
-- **调云端引擎**（评测/OCR/识别）→ ✅ 有 traceId，走 CLS 检索
-- **端侧/大模型对话** → ❌ 无 traceId，标「无法定位」或走 SN+zip（学习机整机日志，Retriever 未落地）
+**所有问题都要求带 traceId**（2026-07-23 口径统一）：
+- traceId 是 CLS 检索的唯一必要锚点，格式全产品线统一 `tencentyun@<uuid>`
+- **三源扫描后无 traceId → 讯飞通知创建人补**（`notify_creator.py`），不标「无法定位」跳过
+- 端侧整机日志包（zip）**只记文件名，不下载/不检索**
 
-**学习机备注常见附带内容**（traceId 在备注，须双源扫 description + 备注）：
+**学习机备注常见附带内容**（traceId 常在备注，须三源扫 `info.data.description` + `info.data.remark` + `remark/list` 接口）：
 ```regex
-# SN（设备序列号，补充线索非主键）
+# SN（设备序列号，必抓；缺失只标注不阻断，学习机类必带）
 设备号[:：]?\s*([A-Z0-9]{10,})
 
-# 整机日志 zip 直链（学习机端侧/对话类问题备用，当前 Retriever 未实现）
+# 整机日志 zip 直链/附件（只记录文件名，不下载不检索）
 https?://[^\s]+\.zip
 ```
 
@@ -70,14 +75,9 @@ CLS MCP `SearchLog` 的 `From` / `To` 参数需要 Unix 毫秒时间戳。
 Text='2026-07-21T10:15:00.000Z' mcp__cls-mcp-server__ConvertTimeStringToTimestamp
 ```
 
-## 产品线 / 功能类型判定
+## traceId 提取与缺失处理
 
-traceId 有无由**功能类型**决定，非产品线：
-
-| 功能类型 | 是否有 traceId | 举例 | 能否走 CLS |
-|---|---|---|---|
-| 调云端引擎（评测/OCR/识别） | ✅ 有 | 英语跟读、拼音评测、作文批改、屏上批改 OCR | ✅ 能（保留期内） |
-| 端侧/大模型对话 | ❌ 无 | 百科问答、成语接龙、写作助手 | ❌ 标「无法定位」或走 SN+zip |
+**所有问题都要求带 traceId**——它是日志检索的唯一必要锚点。检索凭 traceId 走白泽（生产主用，见 `retrievers/baize_retriever.md`），端侧整机日志包不作为检索来源。
 
 **traceId 藏在哪**（产品线维度的提取差异）：
 
@@ -86,38 +86,44 @@ traceId 有无由**功能类型**决定，非产品线：
 | 易听说 | **工单描述正文**（用户/一线提交即带） | 无 | 音频/xml URL |
 | 学习机 | **备注（remark）**——研发排查时补的「全链路实证」 | ✅ 设备号 | SN+文本+分数+引擎响应 |
 
-**关键**：必须双源扫描 `description 正文 + 备注`，只扫正文会系统性漏掉学习机 traceId。
+**关键**：必须三源扫描 `info.data.description 正文 + info.data.remark 主表字段 + remark/list 备注接口`。只扫正文会系统性漏掉学习机 traceId。
 
-## 日志保留期检查
+**三源都扫不到 traceId** → 不是「端侧无 trace 属预期」，而是数据不全（多为漏填）：
+```bash
+# 讯飞通知创建人回工单补 traceId（测试环境创建人默认武双科）
+export IFLYTEK_WEBHOOK_URL="https://open.xfchat.iflytek.com/open-apis/bot/v2/hook/xxxx"
+python notify_creator.py --issue <工单号> --title "<标题>"        # 真发
+python notify_creator.py --issue <工单号> --dry-run              # 仅核对消息体
+```
+补到 traceId 后再走白泽检索。
 
-**关键问题**（待腾讯云权限到位后确认）：
-- tg-tx-aicorr-c-luke-biz-log 等主题的日志保留期是多少天？
-- 若 < 150 天，则 51046（2 月 13 日故障）的日志已过期，方案对存量问题不适用
+## 日志保留期检查（白泽：近 1 个月）
 
-**检查逻辑**（CLS 权限到位后）：
+白泽看板**仅支持查询近 1 个月的日志**。故障时间早于 1 个月前 → 报「超白泽可查范围（近1个月）」，不给基于空结果的结论。
+
 ```python
 from datetime import datetime, timedelta
 
-def check_log_retention(issue_time_str, retention_days=90):
+def within_baize_range(issue_time_str, retention_days=30):
     """
-    检查日志是否在保留期内
-    
+    检查故障时间是否在白泽可查范围内（近 1 个月）。
+
     Args:
         issue_time_str: 问题发生时间字符串
-        retention_days: 日志保留期（天）
-    
+        retention_days: 白泽保留期，近 1 个月 ≈ 30 天
+
     Returns:
-        (within_retention, days_ago) - 是否在保留期内 + 距今天数
+        (within_range, days_ago) - 是否在可查范围内 + 距今天数
     """
     issue_time = datetime.strptime(issue_time_str, "%Y-%m-%d %H:%M:%S")
     days_ago = (datetime.now() - issue_time).days
-    
-    within_retention = days_ago <= retention_days
-    
-    return within_retention, days_ago
+    within_range = days_ago <= retention_days
+    return within_range, days_ago
 ```
 
-若 `within_retention == False`，报告「日志已过保留期（距今 X 天，保留期 Y 天）」，不给基于空结果的结论。
+若 `within_range == False`，报告「超白泽可查范围（距今 X 天，仅近 1 个月）」，不给基于空结果的结论。
+
+> 注：原 CLS 各主题保留期只有 3~7 天（逐主题不同，见 `cls_playwright_retriever.md` 映射表），仅在回退 CLS 时适用。
 
 ## LLM 线索提取 Prompt 模板
 
