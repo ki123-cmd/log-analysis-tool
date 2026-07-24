@@ -13,13 +13,13 @@ tencentyun@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 示例：`tencentyun@12345678-1234-1234-1234-123456789abc`
 
 **所有问题都要求带 traceId**（2026-07-23 口径统一）：
-- traceId 是 CLS 检索的唯一必要锚点，格式全产品线统一 `tencentyun@<uuid>`
+- traceId 是白泽检索的唯一必要锚点，格式全产品线统一 `tencentyun@<uuid>`
 - **三源扫描后无 traceId → 讯飞通知创建人补**（`notify_creator.py`），不标「无法定位」跳过
 - 端侧整机日志包（zip）**只记文件名，不下载/不检索**
 
 **学习机备注常见附带内容**（traceId 常在备注，须三源扫 `info.data.description` + `info.data.remark` + `remark/list` 接口）：
 ```regex
-# SN（设备序列号，必抓；缺失只标注不阻断，学习机类必带）
+# SN（设备序列号，推荐字段；缺失只标注不阻断，学习机类常带）
 设备号[:：]?\s*([A-Z0-9]{10,})
 
 # 整机日志 zip 直链/附件（只记录文件名，不下载不检索）
@@ -65,19 +65,9 @@ def calculate_time_window(issue_time_str, window_minutes=5):
 - 若问题描述明确故障持续时长，可按实际调整
 - **无 traceId 时不按时间粗筛**（避免海量噪声）
 
-## CLS 时间格式转换
-
-CLS MCP `SearchLog` 的 `From` / `To` 参数需要 Unix 毫秒时间戳。
-
-使用 `ConvertTimeStringToTimestamp` 工具：
-```bash
-# 输入时间字符串，输出毫秒时间戳
-Text='2026-07-21T10:15:00.000Z' mcp__cls-mcp-server__ConvertTimeStringToTimestamp
-```
-
 ## traceId 提取与缺失处理
 
-**所有问题都要求带 traceId**——它是日志检索的唯一必要锚点。检索凭 traceId 走白泽（生产主用，见 `retrievers/baize_retriever.md`），端侧整机日志包不作为检索来源。
+**所有问题都要求带 traceId**——它是日志检索的唯一必要锚点。检索凭 traceId 走白泽（见 `retrievers/baize_retriever.md`），端侧整机日志包不作为检索来源。
 
 **traceId 藏在哪**（产品线维度的提取差异）：
 
@@ -122,8 +112,6 @@ def within_baize_range(issue_time_str, retention_days=30):
 ```
 
 若 `within_range == False`，报告「超白泽可查范围（距今 X 天，仅近 1 个月）」，不给基于空结果的结论。
-
-> 注：原 CLS 各主题保留期只有 3~7 天（逐主题不同，见 `cls_playwright_retriever.md` 映射表），仅在回退 CLS 时适用。
 
 ## LLM 线索提取 Prompt 模板
 

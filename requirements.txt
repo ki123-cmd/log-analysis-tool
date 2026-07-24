@@ -1,0 +1,13 @@
+# TPD 日志分析工具依赖
+# 安装：pip install -r requirements.txt
+
+requests>=2.31.0,<3.0.0
+playwright>=1.40.0,<2.0.0
+
+# 浏览器说明：
+# - 正常路径（推荐）：skill 走 Playwright MCP，浏览器由 MCP 用系统 Edge 的
+#   持久化 context 管理，复用你已登录的会话。此时【无需】在这里单独 install。
+# - 仅当你想脱离 MCP、用 launch_persistent_context(channel="msedge") 独立跑脚本
+#   调试时，才需注册系统 Edge：
+#       python -m playwright install msedge
+#   （msedge 是系统已装的 Edge，此命令是注册/校验，不是下载新浏览器。）

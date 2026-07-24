@@ -15,11 +15,11 @@
 |---|---|
 | ① 会话接管 | ✅ Playwright 复用 Edge 已登录会话，实测通过 |
 | ② 提取线索 | ✅ 走 TPD JSON 接口批量拉取，三源扫 `info.data.description` + `info.data.remark` + `remark/list` 接口，另取附件名（整机日志包只记文件名）；三源无 traceId → 讯飞通知创建人补（`utilities/notify_creator.py`） |
-| ③ 检索日志 | 🔧 **生产主用平台切换为白泽**（`baize.changyan.com`），凭 traceId 查；平台约束：单次日期范围 ≤1 天、查不到缩小范围/加筛选多查、仅近 1 个月。**检索交互姿势待实测固化**（见 `retrievers/baize_retriever.md`）。原 CLS 检索页已降级备查 |
+| ③ 检索日志 | ✅ **生产主用平台为白泽**（`baize.changyan.com`），凭 traceId 查；交互已固化到 `scripts/baize_query.py`（日期框直填/服务类型下拉/traceID+SN 文本框）。平台约束：单次日期范围 ≤1 天、查不到缩小范围/加筛选多查、仅近 1 个月。原 CLS 检索页已降级备查 |
 | ④ 分析 | ✅ 基于归一化日志产出四段式报告 |
 | ⑤ 回写 | ✅ 实测 51408 三字段回写路径通 |
 
-检索默认走 `TPD_LOG_SOURCE=baize`（白泽 Playwright）。白泽的具体检索操作（traceId 输入/日期设置/结果结构）尚未实测，落地前需按 `baize_retriever.md` 的待实测清单固化，不臆造 URL 参数。
+检索默认走白泽（`scripts/baize_query.py`）。白泽看板地址可通过环境变量 `BAIZE_DASHBOARD_URL` 覆盖，默认已内置生产环境。检索交互已在脚本中固化，回退时参考 `retrievers/baize_retriever.md`。
 
 ## 目录结构
 
