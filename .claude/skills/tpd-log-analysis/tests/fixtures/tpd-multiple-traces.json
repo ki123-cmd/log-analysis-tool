@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "sources": [
+    {
+      "name": "description",
+      "text": "故障时间：2026年7月16日15:30。第一次调用 tencentyun@11111111-1111-1111-1111-111111111111。"
+    },
+    {
+      "name": "main_remark",
+      "text": "普通文件ID：aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    },
+    {
+      "name": "remark_list:0",
+      "text": "复现时间：7月17日09:05，traceId：54gh813j-2359-4208-84e3-j3i136929gg8；重复调用 tencentyun@11111111-1111-1111-1111-111111111111。"
+    }
+  ],
+  "structuredIssueTime": "2026-07-18 12:00:00",
+  "issueCreatedAt": "2026-07-16 16:00:00"
+}

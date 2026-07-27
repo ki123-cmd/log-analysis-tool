@@ -1,38 +1,34 @@
 # ③ 检索日志
 
-生产使用**白泽**（`baize.changyan.com` 日志查询看板），凭 traceId 查日志明细，Playwright 接管用户已登录会话检索。
+生产日志来源仅为白泽，不回退到 Mock 或历史日志。
 
-## 接口形状
-```
-Retriever(线索, 时间窗) → 归一化日志记录[]
-  归一化记录 = { time, level, service, message, raw }
-```
+## 查询约束
 
-归一化格式的完整定义见 `references/normalized-log-format.md`。
+- 只执行 `queryPlan.pairs`，每个查询对只覆盖一个自然日。
+- 从 TPD 提取或由用户明确提供的 traceId 只查询白泽 `traceID` 字段；即使是裸 UUID，也不改投用户ID、SN、requestId 或其他字段。
+- 故障时间接近午夜时，把相邻日期作为独立候选；不默认查今天、不连续平移日期、不扫描近 30 天。
+- 主要日期为 `no_logs` 时，才执行 `fallbackPairs`。
+- 结果超过 1000 条时返回 `truncated`，暂停并询问如何缩小范围。
 
-④ 分析只吃归一化记录，对日志来源无感知。
+## 状态
 
-## 实现
+- `success`：查询完成，完整记录已缓存到浏览器；继续读取 chunk。
+- `no_logs`：查询成功且明确无数据。
+- `query_error`：接口、页面、网络、参数或解析错误。
+- `auth_required`：需要重新登录或重新进入看板。
+- `truncated`：结果超过限制或分页未完成。
+- **运行时缺失**：`globalThis.__tpdLogSkill` 不存在；检查 `--init-script` 配置并重启 MCP/Claude Code。
+- `cache_miss`：queryId 已失效，重新查询后从 cursor 0 读取。
 
-**`retrievers/baize_retriever.md`（生产）**：白泽看板，凭 traceId 查明细。平台硬约束：单次日期范围 ≤1 天、查不到缩小范围/加筛选多查、仅近 1 个月。
+只有 `no_logs` 表示对应 traceId 和日期没有查询结果。
 
-**`retrievers/mock_retriever.md`（离线/测试）**：预设归一化日志，无网络或纯演示时用。
+## 完整性
 
-## 检索硬规则
+1. 检查 manifest 的 `pagination.complete`。
+2. 对存在 `queryId` 的结果，从 cursor 0 连续调用 `baize-chunk`。
+3. 每次使用返回的 `nextCursor`，直到 `complete: true`；不得跳号、倒序或复用旧 queryId。
+4. 让每条记录的完整 `logDetail`、`responseBody` 和 `errorInfo` 进入某个分析块。
+5. `oversizedRecord: true` 时，该记录会单独返回；不要因超过字符预算而丢弃。
+6. 查询或 chunk 未完成时，只能标记“基于部分日志”，不得声称完整根因。
 
-**通用（所有来源）**：
-- **traceId 是检索的必要锚点**：无 traceId 不进检索，改由 `utilities/notify_creator.py` 讯飞通知创建人补。
-- **时间戳走工具换算**，不心算。
-- **空结果归因**：先确认时间窗内确有数据，再区分「时间窗错误 / traceId 错误 / 超保留期 / 确实无日志」。
-- **报错 ≠ 无日志**：查询报错（超范围等）是查询错误，不是空结果。
-
-**白泽专属约束**：
-- **单次日期范围 ≤ 1 天**（平台算力约束）
-- **单次查询**：以故障时间为中心查询当天，跨日情况可查两天
-- **查不到即结束**：单次查询未查到，直接报告，不重试
-- **仅近 1 个月**：故障早于 1 月前 → 报「超白泽可查范围（近1个月）」
-- 细则见 `retrievers/baize_retriever.md`
-
-## 无 traceId 时不走检索
-
-进检索的前提是 ② 已提取到 traceId。**三源扫描后无 traceId → 不进 ③ 检索**，改由 `utilities/notify_creator.py` 讯飞通知创建人回工单补 traceId（测试环境创建人=武双科），补后再走本步（见 `clue-extraction.md`「无 traceId 的处理」）。
+命令与返回协议见 `retrievers/baize-retriever.md`；记录字段见 `references/normalized-log-format.md`；分块后的分析方法见 `references/analysis.md`。

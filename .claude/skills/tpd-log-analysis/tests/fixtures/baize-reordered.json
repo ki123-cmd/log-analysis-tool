@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "raw": {
+    "执行结果": "失败",
+    "response_body": "{\"code\":500,\"message\":\"synthetic failure\"}",
+    "traceID": "tencentyun@00000000-0000-0000-0000-000000000001",
+    "请求耗时(ms)": "321",
+    "服务名称": "test-service",
+    "请求开始时间": "2026-07-20 10:00:00.123",
+    "状态码": "0",
+    "log_detail": "synthetic log detail",
+    "errorInfo": "synthetic error",
+    "请求URL": "https://example.invalid/test",
+    "机房": "sh-01"
+  }
+}
