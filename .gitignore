@@ -6,6 +6,12 @@
 # Playwright artifacts
 .playwright-mcp/
 
+# MCP server config (may contain credentials, e.g. ES_PASSWORD)
+.mcp.json
+
+# log-search output (contains real production log data — never commit)
+log-search-output/
+
 # Node modules
 node_modules/
 
