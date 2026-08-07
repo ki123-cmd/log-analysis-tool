@@ -56,13 +56,13 @@
 
 只有 `no_logs` 代表"确实没有查询结果"；其余状态都不能当作无日志处理。
 
-### 时间窗口兜底（±1天）
+### 时间窗口扩展（±1天）
 
-`no_logs` 且这次查询用的还是用户给的原始 `date`~`endDate`（不是已经放宽过一次的范围）时，自动放宽范围再查一次：`date` 改成原 `date` 减一天，`endDate` 改成原 `endDate` 加一天，重新走一次上面的"查询"步骤（重新跑 CLI 生成新的查询函数源码、重新调用 `browser_evaluate`）。逻辑与白泽（`retrievers/baize-retriever.md`）一致：
+直接用扩展后的范围查询：`date` 设为 `date - 1天`，`endDate` 设为 `endDate + 1天`（共 3 天窗口），一次查完。逻辑与白泽（`retrievers/baize-retriever.md`）一致。
 
-- 这次放宽**只做一轮**，放宽后若仍是 `no_logs`，不再继续扩大范围，直接告诉用户原始范围和放宽后的范围都没有数据。
-- 放宽后如果查到了记录，汇总时必须注明"实际命中的是放宽后的 X~Y 范围"，不能让用户误以为原始日期范围内有数据。
-- `no_logs` 以外的状态（`truncated`/`query_error`/`auth_required`/`trace_id_required` 等）不触发这个兜底，按各自状态的规则处理。
+- 查到记录时，汇总里说明"已检索 X~Y（±1天扩展）范围内的日志"。
+- 未查到记录（`no_logs`）时，如实告诉用户在这个扩展范围内没有数据。
+- `truncated`/`query_error`/`auth_required`/`trace_id_required` 等状态按各自规则处理。
 
 ## 落盘
 
