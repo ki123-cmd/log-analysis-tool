@@ -1,23 +1,36 @@
-# fuxue-log-search（辅学团队专属日志检索）—— 预留，尚未实现
+# fuxue-log-search 实施笔记
 
-这个文件夹目前只是占位，**没有 `SKILL.md`，不会被当作可用 skill 加载**。等辅学团队的日志系统接入方式确认后，再参照 `recommend-log-search/SKILL.md` 的结构写一份正式的 `SKILL.md`。
+## 1. 已接入的数据源
 
-## 写正式 skill 前需要确认的信息
+腾讯云 CLS，日志集 `ai-tutor`（`LogsetId: 181e72a2-275d-477d-a2cf-10154d0c1ba2`，**region ap-shanghai**）：
 
-- 日志系统类型：ES？还是页面化后台（像推荐团队的 `jyfs-trace`）？还是别的存储？
-- 连接方式：REST 直连 / MCP server / Playwright 操作页面？
-- 鉴权方式：账号密码、Token、还是像 `jyfs-trace` 一样无需登录？
-- 索引名/接口路径规则，及是否按日期滚动
-- traceId（或等价标识）在该系统里的字段名，实测验证过再写进 skill，不要凭猜测写死
-- 日期/时区换算规则（参考 `recommend-log-search` 第 4 节：索引按北京时间分天，`@timestamp` 是 UTC 这类坑）
-- 查不到时的兜底策略（是否需要 ±1 天兜底，兜底粒度按索引/数据源分别判断还是统一判断）
-- 落盘规则、输出目录、文件命名（沿用 `./log-search-output/` 目录 + `<traceId>_<数据源标识>_<时间戳>.json` 的既有约定，保持和其他团队 skill 一致，除非该团队数据源有特殊要求）
+| 主题 | TopicId | 定位 | traceId 字段 |
+|---|---|---|---|
+| `ai-orion` | `c8b42840-71b4-4490-8260-b74884f2ce69` | 业务日志 | `traceId`（还有一批 `ctx.*` 业务上下文字段） |
+| `ai-thor` | `e266005c-2387-463a-abaa-76cf316d9c74` | 工作流日志 | `traceId`(alias TRACEID)、`trace_id`、`request_id` |
 
-## 接入后需要同步更新的地方
+走已有的 `cls-mcp-server` MCP，无需新增凭证。
 
-- `unified-log-search/SKILL.md` 第 5 节团队路由表：把"辅学团队"这一行的"对应 skill"列从"待接入（尚未创建）"改成 `fuxue-log-search`。
-- 本文件可以删除或保留作为历史记录，视团队习惯而定。
+## 2. 与 NOTES 原始猜测的出入（实测发现，2026-08-08）
 
-## 参考模板
+原始 NOTES 猜测"ai-orion 下细分 apiserver/tools/consumer 三个模块"，实测 `ai-tutor` 日志集下真实有 12 个主题，和猜测对不上：
 
-结构和写法参考同目录下的 `../recommend-log-search/SKILL.md`（推荐团队的实现，覆盖 ES 直连 REST API + Web 管理台 REST 接口两种数据源的写法可以直接照搬骨架）。
+- 没有 `ai-orion-tools` 这个主题
+- 有 `ai-orion-apiserver-alert`（带 `-alert` 后缀，像是告警专用，不是主日志）
+- 有 `ai-correction-tools`/`ai-correction-service`（命名像批改团队，实际在辅学的日志集里，容易搞混）
+- 有个自动生成名字的 `tke-cls-0kt396oj-ai-orion-2-1772037010`（疑似 "ai-orion" 的新版本/v2）
+- 还有 `ai-diag-Aiserver-log`/`ai-diag-nginx`/`ai-tutor-mongo-log`/`ai-ps-log`/`ai-common` 等完全没提过的主题
+
+**用户最终确认**：只用 `ai-orion`（主题本身）+ `ai-thor` 两个，不追究模块细分，不查其余 10 个主题。
+
+## 3. 待验证/待完善
+
+- `ai-orion`/`ai-thor` 都没有配置全文索引，只能字段查询，如果字段名和实际数据对不上（比如某天发现漏查），需要重新用 `DescribeIndex` 或查询少量样本核实。
+- 其余 10 个未接入主题（尤其是疑似"v2"的 `ai-orion-2`）如果之后用户要求扩展，需要先问清楚具体用途再加，不要凭名字猜。
+
+## 4. 更新记录
+
+| 日期 | 更新内容 |
+|---|---|
+| 2026-08-07 | 记录辅学团队日志主题名称（占位阶段，含猜测性的模块细分） |
+| 2026-08-08 | 实测确认 `ai-tutor` 日志集实际主题结构（12 个，和原猜测不符），用户确认只用 `ai-orion`+`ai-thor`；正式创建 SKILL.md，接入 unified-log-search 路由表 |

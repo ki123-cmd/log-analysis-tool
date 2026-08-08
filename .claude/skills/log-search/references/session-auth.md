@@ -1,9 +1,9 @@
 # 会话接管
 
-本 skill 使用独立的 Playwright MCP server —— `mcp__playwright-isolated__*`。这个 server 每次启动都是全新的、内存态的浏览器上下文（`--isolated`，不落盘、不带任何预置登录态文件）。白泽和AI运营管理平台两个平台共用同一个隔离浏览器上下文，可以同时维护多个标签页——各自导航、各自登录态，互不冲突。
+本 skill 使用 Playwright MCP server —— `mcp__playwright__*`。浏览器会话会保留登录态（Cookie、LocalStorage），第一次需要手动登录，后续查询可复用登录态。白泽和AI运营管理平台两个平台共用同一个浏览器上下文，可以同时维护多个标签页——各自导航、各自登录态，互不冲突。
 
-1. 检查当前会话是否提供 `mcp__playwright-isolated__browser_*` 工具。工具不可用时停止，说明需要这个 MCP server 配置好（`.mcp.json` 里的 `playwright-isolated` 条目），并询问是否协助配置；未经同意不创建或修改 `.mcp.json`。
-2. 用 `browser_tabs`（action: list）列出已打开标签。isolated 会话通常是干净的（只有关于本次任务的标签），但仍按惯例检查一下，不要假设。
+1. 检查当前会话是否提供 `mcp__playwright__browser_*` 工具。工具不可用时停止，说明需要这个 MCP server 配置好（`.mcp.json` 里的 `playwright` 条目），并询问是否协助配置；未经同意不创建或修改 `.mcp.json`。
+2. 用 `browser_tabs`（action: list）列出已打开标签。
 3. 按本次要查询的平台（可能是白泽、AI运营管理平台，或两个都要），分别走下面对应的小节完成导航和落地检查。
 4. 后续每次查询前，用 `browser_tabs`（action: select）切到目标平台对应的标签页——`browser_evaluate` 只会对"当前选中的标签页"生效，两个平台的查询不是并发执行，是顺序切标签、顺序查询。
 

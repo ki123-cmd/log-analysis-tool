@@ -23,3 +23,7 @@ node_modules/
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# iflytek-feishu-api credentials (real appSecret / user token — never commit)
+.claude/skills/iflytek-feishu-api/config.json
+.claude/skills/iflytek-feishu-api/.user_access_token.json

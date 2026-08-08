@@ -1,6 +1,6 @@
 # 白泽日志查询协议
 
-用 `mcp__playwright-isolated__browser_evaluate`。这个 server 是独立配置（`.mcp.json` 里的 `playwright-isolated` 条目：`--isolated`），每次都是全新的、内存态的隔离浏览器上下文——不落盘、不预置任何登录态文件，靠这台机器的静默认证自动登录（见 `references/session-auth.md`）。也不用 `--init-script` 预注入运行时——每次查询都直接把一段完整的查询函数源码作为 `browser_evaluate` 的 `function` 参数传入执行。
+用 `mcp__playwright__browser_evaluate`。浏览器会话会保留登录态（Cookie、LocalStorage），第一次需要手动登录，后续查询可复用登录态（见 `references/session-auth.md`）。也不用 `--init-script` 预注入运行时——每次查询都直接把一段完整的查询函数源码作为 `browser_evaluate` 的 `function` 参数传入执行。
 
 **查询和读第一批记录合并成一次调用**：这段源码在页面里查完之后，只要查到了记录就会顺带读一次 chunk 0 一起返回（`firstChunk` 字段），不需要像"查询—再单独读一次 chunk"那样发两次 `browser_evaluate`。多数查询结果不超过一个 chunk（默认 40000 字符），这一次调用就能拿到全部记录；只有 `firstChunk.complete === false`（或压根没有 `firstChunk`，见下）时才需要再额外读后续 chunk。
 

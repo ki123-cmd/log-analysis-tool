@@ -15,7 +15,7 @@ description: 大数据平台通用日志检索skill。给定 traceId 加日期/�
 
 ## 流程
 
-1. **会话接管（两个平台各开一个标签页）**：确认 `mcp__playwright-isolated__browser_*` 工具可用（每次都是全新的隔离会话，靠这台机器的静默认证自动登录，不存任何账号密码/登录态快照）；用 `browser_tabs`（action: list）看现有标签。
+1. **会话接管（两个平台各开一个标签页）**：确认 `mcp__playwright__browser_*` 工具可用（会话会保留登录态，第一次需要手动登录）；用 `browser_tabs`（action: list）看现有标签。
    - **白泽标签**：不存在就新建，导航到 `https://baize.changyan.com/shareDashboard/d84da9ecd5d04d7cb1406c1ac79a4105?type=NONE`，确认落地域名是 `baize.changyan.com` 而不是跳去了 SSO。
    - **AI运营管理平台标签**：不存在就新建，导航到 AI运营管理平台日志查询深链，确认外层域名是 `admin-assistant.eduaiplat.com`、页面里能定位到 iframe 且 iframe 内域名是 `admin.eduaiplat.com`，并拿到 iframe 内部一个元素的 ref（后续查询要用它做 `browser_evaluate` 的 `target`）。
    - 只查用户指定的单一平台时，只用得着那一个平台的标签页，另一个平台的会话接管步骤可以跳过。
