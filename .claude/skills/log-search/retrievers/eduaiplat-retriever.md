@@ -42,6 +42,7 @@
 
    - `records` 是一次性返回的完整数组，不需要再单独读取分块。
    - `pagination.total` 是"搜索"接口匹配到的**对话（dialog）数**，不是最终 `records` 条数——同一个 traceId 通常对应 1 个 dialog、内含若干条 request/response 记录（这条示例 traceId 是 1 个 dialog、2 条记录）。
+   - 每条记录的 `requestSource` 字段来自搜索接口返回的 `searchRow.solution`（如 `"pl"`、`"corr"`、`"fx"`、`"oe"` 等），对应页面"请求来源"列的原始编码值。这个字段已落库，可供后续路由判断使用（比如在 `unified-log-search` 里根据此字段映射到团队专属 skill）。
 
 ## 状态
 

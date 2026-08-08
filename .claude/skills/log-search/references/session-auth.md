@@ -2,19 +2,23 @@
 
 本 skill 使用 Playwright MCP server —— `mcp__playwright__*`。浏览器会话会保留登录态（Cookie、LocalStorage），第一次需要手动登录，后续查询可复用登录态。白泽和AI运营管理平台两个平台共用同一个浏览器上下文，可以同时维护多个标签页——各自导航、各自登录态，互不冲突。
 
+**白泽默认不再需要这一节**——白泽主路径是直连接口（`retrievers/baize-retriever.md`），不经过浏览器。以下内容只在两种情况下用得上：① 白泽直连接口返回 `auth_required`/反复 `query_error`，需要走浏览器兜底路径核实问题；② 查询 AI运营管理平台。
+
 1. 检查当前会话是否提供 `mcp__playwright__browser_*` 工具。工具不可用时停止，说明需要这个 MCP server 配置好（`.mcp.json` 里的 `playwright` 条目），并询问是否协助配置；未经同意不创建或修改 `.mcp.json`。
 2. 用 `browser_tabs`（action: list）列出已打开标签。
-3. 按本次要查询的平台（可能是白泽、AI运营管理平台，或两个都要），分别走下面对应的小节完成导航和落地检查。
-4. 后续每次查询前，用 `browser_tabs`（action: select）切到目标平台对应的标签页——`browser_evaluate` 只会对"当前选中的标签页"生效，两个平台的查询不是并发执行，是顺序切标签、顺序查询。
+3. 按本次要查询的平台（AI运营管理平台，或白泽兜底路径），分别走下面对应的小节完成导航和落地检查。
+4. 如果两个平台都要走浏览器（少见——通常只有 AI运营管理平台需要），后续每次查询前用 `browser_tabs`（action: select）切到目标平台对应的标签页——`browser_evaluate` 只会对"当前选中的标签页"生效，两个平台的查询不是并发执行，是顺序切标签、顺序查询。
 
-## 白泽（baize.changyan.com）
+## 白泽（baize.changyan.com）—— 仅浏览器兜底路径使用
 
-这台机器上访问 `baize.changyan.com` / `tpd.changyan.cn` 会被静默自动认证（很可能是内网/VPN 环境下的集成认证，不是靠 Cookie 持久化）——实测过：完全空白的 isolated profile，不带任何登录态快照或凭证，直接导航就是已登录状态，查询也能正常返回数据。因此本 skill 不需要、也不保存任何账号密码或登录态快照文件。
+之前这里写的是"这台机器访问 baize.changyan.com 会被静默自动认证（内网/VPN 集成认证）"——**这个结论是错的，已经用直连接口测试纠正**：实测发现这个 shareDashboard（`d84da9ecd5d04d7cb1406c1ac79a4105`）的 `authenticationMode` 是 `"NONE"`，本身就是一个公开免登录分享链接，跟这台机器有没有登录态、在不在 VPN 里毫无关系——用完全不带 Cookie 的纯 HTTP 请求（Node `fetch`）直接调 `/api/v1/shares/{id}/viz` 一样能拿到 `executeToken` 并查到数据。之前"感觉像静默认证"只是因为一直用的就是这个免登录分享 URL。
+
+所以：**日常查询不需要这一节**，直接用 `retrievers/baize-retriever.md` 的直连脚本。只有直连接口报 `auth_required`（怀疑分享链接被收回/重新配置）时，才用下面的步骤打开浏览器核实：
 
 1. `browser_navigate` 到 `https://baize.changyan.com/shareDashboard/d84da9ecd5d04d7cb1406c1ac79a4105?type=NONE`（需要一次真实导航，才能让页面发出白泽自己的 `/api/v1/shares/execute` 请求，供后续查询函数从 `performance` 条目里取 `executeToken`）。
 2. 导航后检查落地页面：
-   - 域名为 `baize.changyan.com` 且不是登录/SSO 页面：继续。
-   - 跳到登录页或 SSO：说明这台机器的静默认证这次没生效（网络/VPN 异常，或环境变了）。暂停，报告给用户，不代填任何登录表单、不猜测账号密码。
+   - 域名为 `baize.changyan.com` 且不是登录/SSO 页面：继续——如果浏览器方式能查到数据而直连接口报 `auth_required`，说明是分享链接的 `authenticationMode` 被改成需要登录了，需要更新 `browser-evaluate.cjs` 里的 `BAIZE_SHARE_ID`/直连逻辑，不是简单重试能解决的。
+   - 跳到登录页或 SSO：说明这个分享链接本身已经失效（不是"静默认证没生效"，而是分享被收回了）。暂停，报告给用户，不代填任何登录表单、不猜测账号密码。
    - 落在其他域名：停止并报告异常跳转。
 
 ## AI运营管理平台（admin-assistant.eduaiplat.com）

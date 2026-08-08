@@ -107,6 +107,10 @@ const BAIZE_API_FIELD_MAP = {
 const BAIZE_VIEW_ID = "fb796d9c69e4434a98f1e8a6ee303c1b";
 const BAIZE_COLS = Object.keys(BAIZE_API_FIELD_MAP);
 const BAIZE_HOST = "baize.changyan.com";
+// shareDashboard id from https://baize.changyan.com/shareDashboard/<id>?type=NONE.
+// authenticationMode is "NONE" for this share, so /api/v1/shares/<id>/viz mints an
+// executeToken without any login/session — see scripts/baize-direct-query.cjs.
+const BAIZE_SHARE_ID = "d84da9ecd5d04d7cb1406c1ac79a4105";
 
 /**
  * traceId 可选；不传时查询体里不带 TRACEID 过滤，只按日期范围查（已在真实
@@ -465,6 +469,7 @@ if (typeof module !== "undefined" && module.exports) {
     BAIZE_API_FIELD_MAP,
     BAIZE_COLS,
     BAIZE_HOST,
+    BAIZE_SHARE_ID,
   };
 
   if (require.main === module) {

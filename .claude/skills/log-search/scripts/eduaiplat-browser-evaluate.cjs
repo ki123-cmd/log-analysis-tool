@@ -38,6 +38,7 @@ function normalizeEduaiplatRecord(raw, searchRow, recordIndex) {
     eventType,
     abilityCode: raw.abilityCode || "",
     traceId: String(raw.traceId || searchRow?.traceId || ""),
+    requestSource: searchRow?.solution || "",
     raw: redactSecrets(rest),
     source: {
       dialogId: searchRow?.dialogId ?? "",
